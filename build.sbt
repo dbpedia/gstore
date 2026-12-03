@@ -1,14 +1,14 @@
 import Keys._
 import org.dbpedia.sbt.Codegen
 
-scalaVersion := "2.12.6"
+scalaVersion := "2.12.13"
 
 organization := "org.dbpedia"
 name := "gstore"
 version := "0.2.0-SNAPSHOT"
 
 val ScalatraVersion = "2.6.3"
-val jenaVersion = "3.17.0"
+val jenaVersion = "5.2.0"
 val jettyVersion = "9.4.9.v20180320"
 
 libraryDependencies ++= Seq(
@@ -19,7 +19,6 @@ libraryDependencies ++= Seq(
   "org.apache.jena" % "apache-jena-libs" % jenaVersion,
   "org.apache.jena" % "jena-shacl" % jenaVersion,
 
-  "org.apache.jena" % "jena-jdbc-driver-remote" % jenaVersion,
   "com.openlink.virtuoso" % "virtjdbc4" % "x.x.x" from "http://download3.openlinksw.com/uda/virtuoso/jdbc/virtjdbc4.jar",
   "c3p0" % "c3p0" % "0.9.1.2",
 
@@ -30,7 +29,7 @@ libraryDependencies ++= Seq(
   "org.eclipse.jetty" % "jetty-rewrite" % jettyVersion % "compile",
   "org.eclipse.jetty" % "jetty-proxy" % jettyVersion % "compile",
 
-  "ch.qos.logback" % "logback-classic" % "1.2.3",
+  "ch.qos.logback" % "logback-classic" % "1.5.12",
 
   "org.json4s" %% "json4s-jackson" % "3.6.10",
   "com.softwaremill.sttp.client3" %% "core" % "3.0.0-RC11",
@@ -38,8 +37,14 @@ libraryDependencies ++= Seq(
   "org.scalatra" %% "scalatra-scalatest" % ScalatraVersion % Test,
 )
 
+Test / javaOptions += "-DlogsFolder=./logs/"
+
+// Fixed name, so the Dockerfile does not depend on the version
+assemblyJarName in assembly := "gstore.jar"
+
 assemblyMergeStrategy in assembly := {
   case PathList("META-INF", "MANIFEST.MF") => MergeStrategy.discard
+  case PathList("META-INF", "services", _*) => MergeStrategy.concat
   case ps if ps.endsWith(".SF") => MergeStrategy.discard
   case ps if ps.endsWith(".DSA") => MergeStrategy.discard
   case ps if ps.endsWith(".RSA") => MergeStrategy.discard
@@ -60,6 +65,9 @@ lazy val genApiDocsSources = taskKey[Unit]("Generates API docs sources")
 
 // this task copies swagger.yaml to Jetty root and dowloads and copies swagger UI to Jetty root as well.
 genApiDocsSources := {
+  //here we use swagger-ui https://github.com/swagger-api/swagger-ui
+  //todo: the line below can be used for api docs generation, but the swagger-ui is much better
+  //Codegen.docs(target.value)
   val fn = "swagger.yaml"
   val swVersion = "4.1.0"
   val swaggerUIDist = url(s"https://github.com/swagger-api/swagger-ui/archive/refs/tags/v$swVersion.zip")

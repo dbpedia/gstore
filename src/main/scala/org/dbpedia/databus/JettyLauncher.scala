@@ -2,15 +2,14 @@ package org.dbpedia.databus // remember this package in the sbt project definiti
 
 import java.net.URL
 import java.nio.file.{Files, Paths}
-
-import org.eclipse.jetty.server.{Handler, NCSARequestLog, Server}
+import org.eclipse.jetty.server.{Handler, Server, ServerConnector}
 import org.eclipse.jetty.servlet.DefaultServlet
 import org.eclipse.jetty.webapp.WebAppContext
 import org.scalatra.servlet.ScalatraListener
 import org.eclipse.jetty.server.handler.ContextHandlerCollection
 import org.slf4j.LoggerFactory
 
-import scala.util.Try
+import scala.util._
 import scala.xml.XML
 
 object JettyLauncher { // this is my entry object as specified in sbt project definition
@@ -19,10 +18,17 @@ object JettyLauncher { // this is my entry object as specified in sbt project de
   private lazy val log = LoggerFactory.getLogger(this.getClass)
 
   def main(args: Array[String]) {
-    val port = if (System.getenv("GSTORE_JETTY_PORT") != null) System.getenv("GSTORE_JETTY_PORT").toInt else 8080
+    if (System.getProperty("log.level") == null) {
+      Option(System.getenv("LOG_LEVEL")).filter(_.nonEmpty).foreach(System.setProperty("log.level", _))
+    }
+
+    val port =  Option(System.getenv("GSTORE_JETTY_PORT")).map(_.toInt).getOrElse(8080)
     val logBaseProp = "logsFolder"
     val logBase = Paths.get(Option(System.getProperty(logBaseProp))
-      .getOrElse(System.setProperty(logBaseProp, "./logs/")))
+      .getOrElse({
+        System.setProperty(logBaseProp, "./logs/")
+        System.getProperty(logBaseProp)
+      }))
       .normalize()
       .toAbsolutePath
     if (!logBase.toFile.exists()) Files.createDirectories(logBase)
@@ -30,24 +36,34 @@ object JettyLauncher { // this is my entry object as specified in sbt project de
     log.info(s"Starting the service on port $port")
 
     val server = new Server(port)
-    val webXml = getClass.getResource("/WEB-INF/web.xml")
 
-    val scalatraCtx = scalatraContext(webXml)
+    val webXml = getClass.getResource("/WEB-INF/web.xml")
 
     val config = Option(webXml)
       .map(XML.load)
       .map(ApiImpl.Config.fromWebXml)
       .getOrElse(ApiImpl.Config.default)
 
+    RdfConversions.JsonLDSerialiser.configure(config)
+
+    val scalatraCtx = scalatraContext(webXml, config.restrictEditsToLocalhost)
+
     val browserPath = "/file"
+
     val fileListHandler = config.gitLocalDir
-      .flatMap(p => Try(fileBrowserContext(p, browserPath)).toOption)
+      .map(p => FileBrowserContext(p, browserPath))
+
+    //val fileListHandler = config.gitLocalDir
+    //  .flatMap(p => Try(fileBrowserContext(p, browserPath)).toOption)
 
     val sparqlPath = "/sparql"
+    val sparqlEndpoint = JettyHelpers.normalizeSparqlEndpoint(config.storageSparqlEndpointUri.toString())
+    log.info(s"SPARQL proxy: $sparqlPath -> $sparqlEndpoint")
+    waitForSparqlBackend(sparqlEndpoint)
     val contexts = new ContextHandlerCollection
-    val proxyCtx = proxyContext(contexts, config.storageSparqlEndpointUri.toString(), sparqlPath)
+    val proxyCtx = proxyContext(contexts, sparqlEndpoint, sparqlPath)
     val fhdl: List[Handler] = fileListHandler.map(List(_)).getOrElse(List.empty)
-    val handlers: List[Handler] = List[Handler](scalatraCtx, proxyCtx) ++ fhdl
+    val handlers: List[Handler] = fhdl ++ List[Handler](proxyCtx, scalatraCtx)
 
     contexts.setHandlers(handlers.toArray)
 
@@ -55,14 +71,11 @@ object JettyLauncher { // this is my entry object as specified in sbt project de
     rewriteHandler.setHandler(contexts)
     server.setHandler(rewriteHandler)
 
-    val requestLog = new NCSARequestLog(logBase.resolve("jetty-yyyy_mm_dd.request.log").toString)
-    requestLog.setAppend(true)
-    requestLog.setExtended(false)
-    requestLog.setLogTimeZone("GMT")
-    requestLog.setLogLatency(true)
-    requestLog.setRetainDays(90)
-    server.setRequestLog(requestLog)
-
+    server.setRequestLog(new RequestAccessLog())
+    server.getConnectors.foreach{
+      case sc : ServerConnector => sc.setIdleTimeout(JettyHelpers.DefaultTimeout.toMillis)
+      case _ =>
+    }
     server.start
     log.info(
       s"""The service has been started.
@@ -70,10 +83,11 @@ object JettyLauncher { // this is my entry object as specified in sbt project de
         |git repo: http://localhost:${port}${browserPath}
         |sparql endpoint: http://localhost:${port}${sparqlPath}
         |""".stripMargin)
+
     server.join
   }
 
-  def scalatraContext(webXml: URL) = {
+  def scalatraContext(webXml: URL, restrictLocalhost: Boolean) = {
     val context = new WebAppContext()
     val webappDirLocation =
       if (webXml != null) {
@@ -81,6 +95,17 @@ object JettyLauncher { // this is my entry object as specified in sbt project de
       } else {
         "src/main/webapp/"
       }
+
+    //TODO may be a better solution, but works for now
+    if (restrictLocalhost){
+      import org.eclipse.jetty.server.handler.IPAccessHandler
+      val ipaccess = new IPAccessHandler()
+      ipaccess.setWhiteListByPath(true)
+      ipaccess.addWhite("127.0.0.1|/document/save")
+      ipaccess.addWhite("127.0.0.1|/document/delete")
+      ipaccess.setHandler(context.getHandler)
+      context.setHandler(ipaccess)
+    }
 
     context.setContextPath("/")
     context.setResourceBase(webappDirLocation)

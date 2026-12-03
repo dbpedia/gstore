@@ -1,23 +1,26 @@
 package org.dbpedia.databus
 
 import java.nio.file.{Files, Paths}
+import org.apache.jena.sys.JenaSystem
+import org.dbpedia.databus.RdfConversions.JSONLD
+import org.scalatest.{BeforeAndAfter, FlatSpec, Matchers}
 
-import org.apache.jena.query.ARQ
-import org.apache.jena.rdf.model.Model
-import org.apache.jena.riot.Lang
-import org.scalatest.{FlatSpec, Matchers}
+class ValidationTest extends FlatSpec with Matchers with BeforeAndAfter {
 
-import scala.util.{Failure, Success}
+  before {
+    JenaSystem.init()
+  }
+  after {
+    JenaSystem.shutdown()
+  }
 
-class ValidationTest extends FlatSpec with Matchers {
-
-  ARQ.init()
-  val lang = Lang.JSONLD
+  val lang = JSONLD
 
   "SHACL validation" should "work for version" in {
     val shacl = "https://raw.githubusercontent.com/dbpedia/databus-git-mockup/main/dev/dataid-shacl.ttl"
     val file = "version.jsonld"
     val bytes = Files.readAllBytes(Paths.get(getClass.getClassLoader.getResource(file).getFile))
+
     val re = RdfConversions.validateWithShacl(bytes, shacl, lang)
     re.get.conforms() should be(true)
   }
@@ -26,6 +29,7 @@ class ValidationTest extends FlatSpec with Matchers {
     val shacl = "https://raw.githubusercontent.com/dbpedia/databus-git-mockup/main/dev/dataid-shacl.ttl"
     val file = "version_wrong.jsonld"
     val bytes = Files.readAllBytes(Paths.get(getClass.getClassLoader.getResource(file).getFile))
+
     val re = RdfConversions.validateWithShacl(bytes, shacl, lang)
     re.get.conforms() should be(false)
   }
@@ -34,6 +38,7 @@ class ValidationTest extends FlatSpec with Matchers {
     val shacl = "https://raw.githubusercontent.com/dbpedia/databus-git-mockup/main/dev/dataid-shacl.ttl"
     val file = "group.jsonld"
     val bytes = Files.readAllBytes(Paths.get(getClass.getClassLoader.getResource(file).getFile))
+
     val re = RdfConversions.validateWithShacl(bytes, shacl, lang)
     re.get.conforms() should be(true)
   }
@@ -42,6 +47,7 @@ class ValidationTest extends FlatSpec with Matchers {
     val shacl = "https://raw.githubusercontent.com/dbpedia/databus-git-mockup/main/dev/dataid-shacl.ttl"
     val file = "version.jsonld"
     val bytes = Files.readAllBytes(Paths.get(getClass.getClassLoader.getResource(file).getFile))
+
     val re = RdfConversions.validateWithShacl(bytes, shacl, lang)
     re.get.conforms() should be(true)
   }
@@ -51,6 +57,7 @@ class ValidationTest extends FlatSpec with Matchers {
     val shacl = Files.readAllBytes(Paths.get(getClass.getClassLoader.getResource(shaclFn).getFile))
     val file = "version.jsonld"
     val bytes = Files.readAllBytes(Paths.get(getClass.getClassLoader.getResource(file).getFile))
+
     val re = RdfConversions.validateWithShacl(bytes, shacl, lang)
     re.get.conforms() should be(true)
   }

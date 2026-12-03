@@ -8,7 +8,7 @@
 # project specific
 dataid-file-storage/
 dataid-repo-tdb/
-databus/
+/databus/
 
 # rails specific
 *.sqlite3
@@ -21,6 +21,7 @@ tmp/*
 
 # akka specific
 logs/*
+logsFolder_IS_UNDEFINED*
 
 # sbt specific
 target/
