@@ -1,4 +1,5 @@
-FROM sbtscala/scala-sbt:graalvm-ce-22.3.3-b1-java17_1.9.8_2.13.12 AS build
+# Build the jar once on the runner's native platform; it is copied into the runtime image of every platform
+FROM --platform=$BUILDPLATFORM sbtscala/scala-sbt:graalvm-ce-22.3.3-b1-java17_1.9.8_2.13.12 AS build
 
 COPY . /gstore
 WORKDIR /gstore
@@ -29,7 +30,7 @@ RUN apk update
 RUN apk upgrade
 RUN apk add bash
 
-COPY --from=build /gstore/target/scala-2.12/gstore-assembly-0.2.0-SNAPSHOT.jar /app/app.jar
+COPY --from=build /gstore/target/scala-2.12/gstore.jar /app/app.jar
 
 SHELL ["/bin/bash", "-c"]
 CMD if [[ -n "$EXTRA_ROOT_CERT_PATH" ]]; then \

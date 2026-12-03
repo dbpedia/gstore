@@ -22,7 +22,7 @@ docker run \
     
 # sbt build and run
 sbt clean assembly
-java -jar -DvirtuosoPass=$VIRT_PASS target/scala-2.12/gstore-assembly-0.2.0-SNAPSHOT.jar
+java -jar -DvirtuosoPass=$VIRT_PASS target/scala-2.12/gstore.jar
 ```
 
 ## TODO explain local/remote virtuoso

@@ -39,6 +39,9 @@ libraryDependencies ++= Seq(
 
 Test / javaOptions += "-DlogsFolder=./logs/"
 
+// Fixed name, so the Dockerfile does not depend on the version
+assemblyJarName in assembly := "gstore.jar"
+
 assemblyMergeStrategy in assembly := {
   case PathList("META-INF", "MANIFEST.MF") => MergeStrategy.discard
   case PathList("META-INF", "services", _*) => MergeStrategy.concat
