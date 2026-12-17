@@ -12,3 +12,20 @@ You can find a test instance to try queries on your own under: http://gstore-pla
   
 ## Overview
 ![Gstore architecture](./documentation/gstore_dia.svg)
+
+## SHACL patterns in Turtle
+
+Turtle string escapes are processed before SHACL interprets a pattern as a
+regular expression. To match a literal dot, escape the backslash in the
+Turtle string:
+
+```turtle
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ex: <https://example.org/> .
+
+ex:CodeShape a sh:NodeShape ;
+    sh:pattern "^[a-z]+\\.[a-z]+$" .
+```
+
+The resulting pattern is `^[a-z]+\.[a-z]+$`. A hyphen can be placed at
+the end of a character class, such as `[a-z0-9_.-]`, without escaping it.
